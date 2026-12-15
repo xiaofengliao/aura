@@ -3,13 +3,27 @@ import { readFileSync, createReadStream, statSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const demo = process.argv.includes("--demo");
-const cfg = demo ? {} : JSON.parse(readFileSync("config.json", "utf8"));
-const { FEISHU_APP_ID: app_id, FEISHU_APP_SECRET: app_secret } = process.env;
-if (!demo && (!app_id || !app_secret || !cfg.bases?.length))
-  throw Error("请配置 FEISHU_APP_ID、FEISHU_APP_SECRET 和 bases");
+import { sources } from "./sources.mjs";
 
-const root = "http://127.0.0.1:8788/open-apis";
+const demo = process.argv.includes("--demo");
+function loadConfig() {
+  try {
+    return JSON.parse(
+      readFileSync("config.json", "utf8").replace(/^\uFEFF/, ""),
+    );
+  } catch {
+    throw Error(
+      "请复制 config.example.json 为 config.json，并检查 JSON 格式和读取权限",
+    );
+  }
+}
+const cfg = demo ? {} : loadConfig();
+const app_id = process.env.FEISHU_APP_ID || cfg.appId;
+const app_secret = process.env.FEISHU_APP_SECRET || cfg.appSecret;
+if (!demo && (!app_id || !app_secret || app_secret === "xxx"))
+  throw Error("请在 config.json 填写 appId 和 appSecret");
+const bases = demo ? [] : sources(cfg);
+const root = "https://open.feishu.cn/open-apis";
 let token,
   expires = 0,
   pending;
@@ -66,13 +80,34 @@ async function albums() {
       "山海之间",
     ].map((name, i) => ({ name, id: String(i) }));
   const result = [];
-  for (const [index, base] of cfg.bases.entries()) {
-    const path =
-      "/bitable/v1/apps/" + encodeURIComponent(base.app_token) + "/tables";
-    for (const t of await list(path)) {
+  const catalog = new Map();
+  for (const [index, base] of bases.entries()) {
+    let token = base.app_token;
+    if (base.wiki) {
+      const { data } = await json(
+        await request("/wiki/v2/spaces/get_node?token=" + base.wiki),
+      );
+      if (data.node.obj_type !== "bitable")
+        throw Error("知识库链接未指向多维表格");
+      token = data.node.obj_token;
+    }
+    const path = "/bitable/v1/apps/" + encodeURIComponent(token) + "/tables";
+    if (!catalog.has(path)) catalog.set(path, await list(path));
+    const entries = catalog.get(path);
+    if (
+      base.view !== undefined &&
+      !entries.some((t) => base.tables.includes(t.table_id))
+    )
+      throw Error(
+        "找不到第 " + (index + 1) + " 个链接的数据表，请检查链接和权限",
+      );
+    for (const t of entries) {
       if (base.tables && !base.tables.includes(t.table_id)) continue;
       const id = index + "-" + t.table_id;
-      tables.set(id, path + "/" + encodeURIComponent(t.table_id) + "/records");
+      tables.set(id, {
+        path: path + "/" + encodeURIComponent(t.table_id) + "/records",
+        view: base.view,
+      });
       result.push({ id, name: t.name });
     }
   }
@@ -88,8 +123,10 @@ async function media(id) {
         url: n === 5 ? "demo/clip.mp4" : "demo/" + n + ".jpg",
       };
     });
-  const field = cfg.field || "附件";
-  const rows = await list(tables.get(id), {
+  const field = cfg.attachmentField || cfg.field || "附件";
+  const { path, view } = tables.get(id);
+  const rows = await list(path, {
+    ...(view ? { view_id: view } : {}),
     field_names: JSON.stringify([field]),
   });
   const result = [];
@@ -105,7 +142,10 @@ async function media(id) {
     )
       continue;
     const key = id + "-" + row.record_id;
-    files.set(key, { token: f.file_token, type: f.type });
+    const extra = new URL(f.tmp_url || f.url || root, root).searchParams.get(
+      "extra",
+    );
+    files.set(key, { token: f.file_token, type: f.type, extra });
     result.push({ name: f.name, video: !!video, url: "api/file/" + key });
   }
   return result;
@@ -117,7 +157,10 @@ const assets = {
   "/style.css": "text/css",
 };
 const server = createServer(async (req, res) => {
-  const path = req.url.split("?")[0].replace(/^\/$/, "/index.html");
+  const path = req.url
+    .split("?")[0]
+    .replace(/^\/aura\//, "/")
+    .replace(/^\/$/, "/index.html");
   const id = path.split("/").at(-1);
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -156,7 +199,10 @@ const server = createServer(async (req, res) => {
       const upstream = await request(
         "/drive/v1/medias/" +
           encodeURIComponent(files.get(id).token) +
-          "/download",
+          "/download" +
+          (files.get(id).extra
+            ? "?extra=" + encodeURIComponent(files.get(id).extra)
+            : ""),
         req.headers.range ? { Range: req.headers.range } : {},
       );
       if (![200, 206, 416].includes(upstream.status))
@@ -183,6 +229,6 @@ const server = createServer(async (req, res) => {
     res.end();
   }
 });
-server.listen(Number(process.env.PORT || 8787), "127.0.0.1", () =>
+server.listen(Number(process.env.PORT || cfg.port || 3011), "127.0.0.1", () =>
   console.log(server.address().port),
 );

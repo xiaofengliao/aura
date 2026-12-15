@@ -1,7 +1,10 @@
 {
-  "field": "附件",
-  "bases": [
-    { "app_token": "第一个 Base 的 app_token" },
-    { "app_token": "第二个 Base 的 app_token", "tables": ["tblXXXXXXXX"] }
-  ]
+  "appId": "cli_xxx",
+  "appSecret": "xxx",
+  "tableUrls": [
+    "https://example.feishu.cn/base/BaseTokenA?table=tblExample1&view=vewExample1",
+    "https://example.feishu.cn/base/BaseTokenB?table=tblExample2"
+  ],
+  "attachmentField": "附件",
+  "port": 3011
 }

@@ -6,20 +6,51 @@ Node.js 22 或 24，无需 npm install。在仓库根目录运行。
 node server.mjs --demo
 ```
 
-打开本机 http://127.0.0.1:8787/ 。演示模式只使用 demo 中的生成样片，各相册复用同一组样片。运行 `node --test` 验证模拟飞书接口。
+打开本机 http://127.0.0.1:3011/aura/ 。演示模式只使用 demo 中的生成样片，各相册复用同一组样片。运行 `node --test` 验证模拟飞书接口。
 
 <img src="preview.png" width="320" alt="手机相册演示">
 
 上方四列，可切换五列。下方相册列表可独立滚动和展开。点缩略图查看原件，左右滑动切换，下滑关闭。右上角刷新重新读取飞书。
 
-## 接入飞书
+## 与夜音共用 daer-lxf.cc
 
-1. 创建并发布飞书企业自建应用，开通读取多维表格、下载素材所需权限，将应用添加到各 Base 并授予相关数据表和附件的读取权限。
-2. 复制 `config.example.json` 为 `config.json`。每个 Base 对应 bases 的一项。使用 /base/ 后的 app_token，知识库链接要先取得实际 Base 的 obj_token。默认列出所有数据表，指定 tables 时只列出这些 table_id（链接 table 参数），每张表以飞书表名显示。field 默认为「附件」。每行只读取首个附件，跳过空行和不支持的文件类型。请确保每个目标表都有该列。
-3. 在服务器进程环境设置 FEISHU_APP_ID 和 FEISHU_APP_SECRET。也可写入权限 600 的 .env 文件，每行 KEY=value。不要放进 public 或提交到 Git。
-4. 合并 Caddyfile.example 的两个站点到现有 Caddyfile，保留夜音原配置。示例使用独立子域名，替换域名并用 `caddy hash-password` 生成哈希替换占位符。使用 Caddy 2.8+。如果共用域名，可将第一个站点内部两条指令放入现有站点的 `handle_path /aura/*` 块，另加 `redir /aura /aura/`，保留独立的 8788 回环站点。用 `caddy validate --config /etc/caddy/Caddyfile` 检查后重载。
-5. 在项目目录执行 `node --env-file=.env server.mjs`，已注入环境变量时直接用 `node server.mjs`。可用 systemd 托管，WorkingDirectory 指向项目目录。正式运行不要带 --demo。
+夜音继续用 /videos/ 和 3010。Aura 用 /aura/ 和 3011。Caddy 将请求转给本机 Node，Node 直接通过 HTTPS 访问 open.feishu.cn。不需要另配 8788。
 
-浏览器 → Caddy HTTPS 与密码验证 → Node (127.0.0.1:8787) → Caddy (127.0.0.1:8788) → open.feishu.cn。示例假设三者共用主机网络，两个本地端口都不要对公网开放。登录者可查看所有配置的表。使用单个 Node 进程，重启后刷新页面重建附件映射。飞书令牌仅在服务端使用。
+### 1. 配置飞书
 
-图片按需加载原图，视频使用浏览器原生播放并透传 Range。未做服务端缩略图、转码或高级权限表额外授权。大文件会消耗较多流量，建议使用 JPEG 和 H.264/AAC MP4。上线前请用真机测试实际素材的播放和拖动，并确认未登录时 Caddy 拒绝访问。
+在服务器项目目录执行，已有 config.json 时请直接编辑并保留已有数据。
+
+```sh
+cd /data/code/js/aura
+cp -n config.example.json config.json
+chmod 600 config.json
+nano config.json
+```
+
+- appId 和 appSecret 可沿用夜音的企业自建应用凭据。请确保应用有读取多维表格、下载附件的权限，并将它添加到每个相册 Base。知识库链接还需要读取对应节点的权限。
+- tableUrls 填入照片数据表的完整链接，每行一个字符串，以英文逗号分隔，最后一项不加逗号。每个链接必须带 table 参数，可以来自同一个或不同的 Base。按链接顺序显示飞书表名。保留 view 参数会按指定视图读取，删除 &view=... 可读取整表。视图筛选不能代替权限控制。
+- 只有一张表时也可将 tableUrls 数组换成夜音格式的 tableUrl 字符串。无需 playTableId。attachmentField 默认为「附件」，每条记录取第一个文件。
+- 旧版 bases 和 field 仍可用。环境变量 FEISHU_APP_ID、FEISHU_APP_SECRET、PORT 优先于文件。修改配置后重启应用。不要提交 config.json。
+- 请使用单个 Node 进程，重启后刷新页面重建附件索引。图片按需加载原图，视频透传 Range，建议 JPEG 和 H.264/AAC MP4。
+
+### 2. 启动与检查
+
+```sh
+node server.js
+```
+
+另开终端检查。预期返回相册名称列表。若返回 502，请看 Node 日志并检查链接及应用权限。长期运行可沿用夜音的进程管理方式，工作目录设为 /data/code/js/aura。
+
+```sh
+curl -i http://127.0.0.1:3011/aura/api/albums
+```
+
+### 3. 添加 Caddy 路由
+
+使用 Caddy 2.8+。执行 `caddy hash-password` 输入新相册密码。将 [Caddyfile.example](Caddyfile.example) 片段复制到 /etc/caddy/Caddyfile 中 daer-lxf.cc 的大括号内，放在最终返回 404 的 handle 之前。用生成的完整哈希替换 REPLACE_WITH_HASH。保留其他路由。不要把飞书密钥用作访问密码。
+
+```sh
+caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+```
+
+访问 https://daer-lxf.cc/aura/ ，用户名 daer。未登录应返回 401。所有登录者都能看到配置的相册。

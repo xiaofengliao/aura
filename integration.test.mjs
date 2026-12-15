@@ -12,7 +12,14 @@ test("multiple bases, pagination, attachments and video ranges", async (t) => {
   writeFileSync(
     join(cwd, "config.json"),
     JSON.stringify({
-      bases: [{ app_token: "A" }, { app_token: "B", tables: ["t2"] }],
+      appId: "mock",
+      appSecret: "mock",
+      attachmentField: "附件",
+      port: 0,
+      tableUrls: [
+        "https://example.feishu.cn/base/A?table=tbl1",
+        "https://example.feishu.cn/base/B?table=tbl2&view=vew1",
+      ],
     }),
   );
   writeFileSync(
@@ -24,8 +31,10 @@ test("multiple bases, pagination, attachments and video ranges", async (t) => {
       if(opts.headers.Authorization!=='Bearer test') throw Error('bad token')
       if(p.endsWith('/medias/movie/download') && opts.headers.Range==='bytes=0-1')
         return new Response('ab',{status:206,headers:{'Content-Range':'bytes 0-1/20'}})
+      if(!url.startsWith("https://open.feishu.cn/open-apis/")) throw Error("wrong host")
+      if(p.endsWith("/records") && q.get("view_id")!=="vew1") throw Error("wrong view")
       const second=q.has('page_token')
-      const items=p.endsWith('/tables') ? [{name:'one',table_id:'t1'},{name:'two',table_id:'t2'}] :
+      const items=p.endsWith('/tables') ? [{name:'one',table_id:'tbl1'},{name:'two',table_id:'tbl2'}] :
         second ? [{record_id:'b',fields:{附件:[{file_token:'movie',type:'video/mp4',name:'b.mp4'}]}}] :
         [{fields:{}},{record_id:'a',fields:{附件:[{file_token:'pic',type:'image/jpeg',name:'a.jpg'}]}}]
       return Response.json({code:0,data:{items,has_more:p.endsWith('/records')&&!second,page_token:'next'}})
@@ -41,7 +50,7 @@ test("multiple bases, pagination, attachments and video ranges", async (t) => {
     ],
     {
       cwd,
-      env: { PORT: "0", FEISHU_APP_ID: "mock", FEISHU_APP_SECRET: "mock" },
+      env: { PORT: "0" },
       stdio: ["ignore", "pipe", "inherit"],
     },
   );
@@ -50,13 +59,14 @@ test("multiple bases, pagination, attachments and video ranges", async (t) => {
     rmSync(cwd, { recursive: true });
   });
   const [line] = await once(child.stdout, "data");
-  const base = "http://127.0.0.1:" + String(line).trim() + "/";
+  const base = "http://127.0.0.1:" + String(line).trim() + "/aura/";
+  assert.equal((await fetch(base + "config.json")).status, 404);
   const albums = await (await fetch(base + "api/albums")).json();
   assert.deepEqual(
     albums.map((a) => a.name),
-    ["one", "two", "two"],
+    ["one", "two"],
   );
-  const media = await (await fetch(base + "api/media/" + albums[2].id)).json();
+  const media = await (await fetch(base + "api/media/" + albums[1].id)).json();
   assert.deepEqual(
     media.map((m) => m.video),
     [false, true],
@@ -68,4 +78,19 @@ test("multiple bases, pagination, attachments and video ranges", async (t) => {
   assert.equal(r.headers.get("content-range"), "bytes 0-1/20");
   assert.equal(r.headers.get("content-type"), "video/mp4");
   assert.equal(await r.text(), "ab");
+});
+
+import { sources } from "./sources.mjs";
+
+test("single Nocturne URL, wiki links and legacy bases", () => {
+  assert.deepEqual(
+    sources({ tableUrl: "https://example.feishu.cn/wiki/Doc1?table=tblABC" }),
+    [{ wiki: "Doc1", tables: ["tblABC"], view: null }],
+  );
+  const bases = [{ app_token: "A" }];
+  assert.deepEqual(sources({ bases }), bases);
+  assert.throws(
+    () => sources({ tableUrls: ["https://example.feishu.cn/base/A"] }),
+    /table 参数/,
+  );
 });

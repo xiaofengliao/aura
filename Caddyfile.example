@@ -1,13 +1,9 @@
-photos.example.com {
+# 插入现有 daer-lxf.cc 站点内，放在兜底 handle 前。
+# 用 caddy hash-password 的输出替换 REPLACE_WITH_HASH。
+redir /aura /aura/ 302
+handle /aura/* {
     basic_auth {
-        aura REPLACE_WITH_BCRYPT_HASH
+        daer REPLACE_WITH_HASH
     }
-    reverse_proxy 127.0.0.1:8787
-}
-
-http://127.0.0.1:8788 {
-    bind 127.0.0.1
-    reverse_proxy /open-apis/* https://open.feishu.cn {
-        header_up Host open.feishu.cn
-    }
+    reverse_proxy 127.0.0.1:3011
 }
