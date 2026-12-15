@@ -1,0 +1,275 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --accent: #c2b1ff;
+  --muted: #a29fae;
+  --row: clamp(46px, 6.7dvh, 60px);
+}
+body {
+  margin: auto;
+  max-width: 540px;
+  background: #101016;
+  color: #f6f5fa;
+  font:
+    15px -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  overflow: hidden;
+}
+header,
+section,
+aside,
+button {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+header {
+  padding: 6px 10px 2px 17px;
+  height: 62px;
+}
+strong {
+  font:
+    30px Georgia,
+    serif;
+  letter-spacing: -1px;
+  margin: 0 auto 0 8px;
+}
+svg {
+  width: 21px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mark {
+  width: 33px;
+  fill: var(--accent);
+  stroke: none;
+  opacity: 0.98;
+}
+use {
+  opacity: 0.75;
+}
+button {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  touch-action: manipulation;
+}
+button:active {
+  opacity: 0.55;
+}
+button:disabled {
+  opacity: 0.25;
+}
+section {
+  padding: 0 18px;
+  gap: 10px;
+  height: 46px;
+}
+h1,
+h2 {
+  font-size: 20px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+small {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#count {
+  margin-left: auto;
+}
+main,
+nav {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+main {
+  display: grid;
+  grid-auto-rows: max-content;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
+  gap: 4px;
+  padding: 3px 12px 12px;
+}
+main.dense {
+  grid-template-columns: repeat(5, 1fr);
+}
+main button {
+  position: relative;
+  aspect-ratio: 1;
+  height: auto;
+  width: 100%;
+  background: #252530;
+  border-radius: 7px;
+  overflow: hidden;
+}
+main img,
+main video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+b {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  background: #09091299;
+  border-radius: 6px;
+  padding: 3px 5px;
+  font: 11px sans-serif;
+}
+p {
+  grid-column: 1/-1;
+  color: var(--muted);
+  text-align: center;
+  margin: 5vh auto;
+}
+footer {
+  background: #1b1b25;
+  border-radius: 24px 24px 0 0;
+  border-top: 1px solid #ffffff12;
+  padding: 0 12px calc(6px + env(safe-area-inset-bottom));
+  box-shadow: 0 -5px 18px #0002;
+}
+footer section {
+  padding: 0 0 0 8px;
+  height: 50px;
+}
+h2 {
+  font-size: 17px;
+}
+#total {
+  margin-right: auto;
+}
+#toggle {
+  color: var(--muted);
+}
+nav {
+  height: calc(5 * var(--row));
+}
+.expanded nav {
+  height: 62dvh;
+}
+.expanded #toggle {
+  transform: rotate(180deg);
+}
+nav button {
+  width: 100%;
+  height: var(--row);
+  gap: 13px;
+  justify-content: start;
+  padding: 0 14px;
+  border-radius: 13px;
+  text-align: left;
+}
+nav span,
+aside small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+nav svg {
+  width: 23px;
+  flex: none;
+  fill: currentColor;
+  stroke: none;
+  color: #aba7c8;
+}
+nav button:nth-child(3n + 2) svg {
+  color: #8bbdc6;
+}
+nav button:nth-child(3n) svg {
+  color: #e1ad91;
+}
+[aria-current="true"] {
+  background: #373149;
+  color: #d6caff;
+  font-weight: 600;
+}
+nav [aria-current="true"] svg {
+  color: var(--accent);
+}
+[aria-current="true"]::after {
+  content: "✓";
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 18px;
+}
+dialog {
+  border: none;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  background: #050506;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog section {
+  padding: 0 8px;
+  justify-content: center;
+}
+#close {
+  position: absolute;
+  left: 8px;
+  font-size: 30px;
+}
+article {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  grid-template: 100% / 100%;
+}
+article img,
+article video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+aside {
+  justify-content: space-between;
+  padding: 4px 12px;
+  font-size: 34px;
+}
+@media (max-height: 600px) {
+  nav {
+    height: 30dvh;
+  }
+  header {
+    height: 44px;
+  }
+  .expanded nav {
+    height: 48dvh;
+  }
+}

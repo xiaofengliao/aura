@@ -1,0 +1,7 @@
+{
+  "field": "附件",
+  "bases": [
+    { "app_token": "第一个 Base 的 app_token" },
+    { "app_token": "第二个 Base 的 app_token", "tables": ["tblXXXXXXXX"] }
+  ]
+}

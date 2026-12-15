@@ -1,0 +1,13 @@
+photos.example.com {
+    basic_auth {
+        aura REPLACE_WITH_BCRYPT_HASH
+    }
+    reverse_proxy 127.0.0.1:8787
+}
+
+http://127.0.0.1:8788 {
+    bind 127.0.0.1
+    reverse_proxy /open-apis/* https://open.feishu.cn {
+        header_up Host open.feishu.cn
+    }
+}
